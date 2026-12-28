@@ -5,9 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="X-UA-Compatible" content="ie=edge" />
     <title>BlipChat widget</title>
+    <style>
+      #action-log {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 320px;
+        max-height: 50vh;
+        overflow-y: auto;
+        z-index: 2147483000;
+        margin: 8px;
+        padding: 8px;
+        font: 12px/1.4 monospace;
+        background: rgba(37, 43, 57, 0.95);
+        color: #fff;
+        border-radius: 6px;
+      }
+      #action-log .entry { padding: 2px 0; border-bottom: 1px solid #444; }
+      #action-log .entry.error { color: #ff7b7b; }
+      #action-log .entry.flash { background: #2f8413; }
+      #action-log .time { color: #0cc8cc; margin-right: 6px; }
+      button.active { outline: 3px solid #2f8413; }
+    </style>
   </head>
 
   <body>
+    <div id="action-log"><strong>Action log</strong></div>
     <script
       src="https://unpkg.com/blip-chat-widget@1.5.2"
       type="text/javascript"
@@ -21,17 +44,28 @@
           <label for="app-key">App Key:</label>
           <input type="text" id="app-key" name="app-key" />
 
-          <label for="environment">Environment:</label>
-          <input
-            type="text"
-            id="environment"
-            name="environment"
-            value="production"
-          />
+          <fieldset id="environment">
+            <legend>Environment:</legend>
+            <label>
+              <input type="radio" name="environment" value="production" />
+              production
+            </label>
+            <label>
+              <input type="radio" name="environment" value="homolog" checked />
+              homolog
+            </label>
+            <label>
+              <input type="radio" name="environment" value="local" />
+              local
+            </label>
+          </fieldset>
 
           <!-- started selected -->
           <input type="checkbox" id="hideWelcome" name="hideWelcome" />
           <label for="hideWelcome">Hide Welcome Message</label>
+
+          <input type="checkbox" id="hideHeader" name="hideHeader" />
+          <label for="hideHeader">Hide Header</label>
 
           <p>Use buttons bellow to see different behaviours of BLiP Chat</p>
 
@@ -103,10 +137,32 @@
       var buildChat
 
       var target
+      function logAction(message, isError) {
+        var log = document.getElementById('action-log')
+        var entry = document.createElement('div')
+        entry.className = 'entry flash' + (isError ? ' error' : '')
+        var time = document.createElement('span')
+        time.className = 'time'
+        time.textContent = new Date().toLocaleTimeString()
+        entry.appendChild(time)
+        entry.appendChild(document.createTextNode(message))
+        log.insertBefore(entry, log.children[1] || null)
+        setTimeout(function() { entry.classList.remove('flash') }, 600)
+        while (log.children.length > 21) log.removeChild(log.lastChild)
+        console.log('[sandbox] ' + message)
+      }
+      document.addEventListener('click', function(e) {
+        var btn = e.target.closest && e.target.closest('button')
+        if (!btn) return
+        btn.classList.add('active')
+        setTimeout(function() { btn.classList.remove('active') }, 600)
+      })
       var builder
       ;(function() {
         window.onload = function() {
           toogleChat = function() {
+            if (!builder) return logAction('Toggle chat: no SDK built yet', true)
+            logAction('Toggle chat')
             builder.toogleChat()
           }
 
@@ -119,6 +175,8 @@
             } catch (error) {
               msgFieldValue = document.getElementById('test-message').value
             }
+            if (!builder) return logAction('Send message: no SDK built yet', true)
+            logAction('Send message: ' + JSON.stringify(msgFieldValue))
             builder.sendMessage(msgFieldValue)
           }
 
@@ -127,13 +185,18 @@
               const command = JSON.parse(
                 document.getElementById('test-command').value
               )
+              if (!builder) return logAction('Send command: no SDK built yet', true)
+              logAction('Send command: ' + JSON.stringify(command))
               builder.sendCommand(command)
             } catch (error) {
+              logAction('Send command: invalid JSON', true)
               alert('Comando invalido')
             }
           }
 
           destroyChat = function() {
+            if (!builder) return logAction('Destroy SDK: nothing to destroy', true)
+            logAction('Destroy SDK')
             builder.destroy()
             builder = null
           }
@@ -160,8 +223,11 @@
                   : '') // Optional
             }
 
-            const environment = document.getElementById('environment').value
-              ? document.getElementById('environment').value
+            const selectedEnvironment = document.querySelector(
+              'input[name="environment"]:checked'
+            )
+            const environment = selectedEnvironment
+              ? selectedEnvironment.value
               : 'homolog'
             const hideWelcomeValue = document.getElementById('hideWelcome').checked;
             const appKey =
@@ -173,6 +239,7 @@
               domain: document.getElementById('domain').value
             }
 
+            const hideHeader = document.getElementById('hideHeader').checked
             const customStyle = `
             body {
               background: transparent;
@@ -183,9 +250,7 @@
             #blip-chat-welcome-container ~ #message-input {
               display: none;
             }
-            #blip-chat-header {
-              display: none;
-            }
+            ${hideHeader ? '#blip-chat-header { display: none; }' : ''}
             #app {
               padding-top: 0;
               height: 100%;
@@ -251,6 +316,7 @@
                 ''
               )
             builder.build()
+            logAction('Build SDK (' + (authConfig && authConfig.authType ? authConfig.authType : 'default') + ', ' + (target ? 'target' : 'widget') + ' mode, env: ' + environment + ')')
           }
 
           changeSDK = function() {
@@ -260,6 +326,7 @@
               target = 'sdk-target'
             }
 
+            logAction('Change SDK template -> ' + (target ? 'target (embedded)' : 'widget (floating)'))
             buildChat()
           }
 
