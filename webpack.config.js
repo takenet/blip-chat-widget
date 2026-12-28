@@ -1,12 +1,12 @@
 const path = require('path')
 const webpack = require('webpack')
 const HtmlWebpackPlugin = require('html-webpack-plugin')
-const ExtractTextPlugin = require('extract-text-webpack-plugin')
 const UglifyJsPlugin = require('uglifyjs-webpack-plugin')
 
-const cssPlugin = new ExtractTextPlugin('[name].css')
+const isProduction = process.env.NODE_ENV === 'production'
 
 const config = {
+  mode: isProduction ? 'production' : 'development',
   entry: [`${__dirname}/src/BlipChat.js`],
   output: {
     path: path.resolve(__dirname, 'dist'),
@@ -34,11 +34,7 @@ const config = {
       },
       {
         test: /\.css$/,
-        use: [
-          {
-            loader: 'style-loader!css-loader'
-          }
-        ],
+        use: [{ loader: 'style-loader' }, { loader: 'css-loader' }],
         exclude: /node_modules/
       },
       {
@@ -88,9 +84,7 @@ const config = {
           {
             loader: 'html-loader',
             options: {
-              query: {
-                minimize: true
-              }
+              minimize: true
             }
           }
         ]
@@ -99,13 +93,12 @@ const config = {
   },
   devServer: {
     contentBase: path.join(__dirname, 'dist'),
-    watchContentBase: true
+    watchContentBase: true,
+    hot: !isProduction
   },
-  node: {
-    hot: process.env.NODE_ENV === 'production',
-    inline: process.env.NODE_ENV === 'production',
-    progress: process.env.NODE_ENV === 'production',
-    colors: true
+  optimization: {
+    // NODE_ENV may be "homolog"/"local", so it is defined via DefinePlugin below
+    nodeEnv: false
   },
   plugins: [
     new webpack.DefinePlugin({
@@ -113,25 +106,17 @@ const config = {
         NODE_ENV: JSON.stringify(process.env.NODE_ENV || 'production')
       }
     }),
-    cssPlugin
-  ]
-}
-
-if (process.env.NODE_ENV === 'production') {
-  config.plugins.push(
-    new webpack.LoaderOptionsPlugin({
-      debug: false
-    })
-  )
-  config.plugins.push(
     new HtmlWebpackPlugin({
       filename: 'index.html',
       pkg: require('./package.json'),
       template: './index.html',
       inject: 'body'
     })
-  )
-  config.plugins.push(
+  ]
+}
+
+if (isProduction) {
+  config.optimization.minimizer = [
     new UglifyJsPlugin({
       extractComments: true,
       uglifyOptions: {
@@ -143,25 +128,9 @@ if (process.env.NODE_ENV === 'production') {
       },
       test: /\.js(\?\S*)?/i
     })
-  )
+  ]
 } else {
-  config.entry.splice(0, 0, 'webpack-dev-server/client?http://localhost:3000')
-  config.entry.splice(0, 0, 'webpack/hot/dev-server')
-
   config.plugins.push(new webpack.HotModuleReplacementPlugin())
-  config.plugins.push(
-    new webpack.LoaderOptionsPlugin({
-      debug: true
-    })
-  )
-  config.plugins.push(
-    new HtmlWebpackPlugin({
-      filename: 'index.html',
-      pkg: require('./package.json'),
-      template: './index.html',
-      inject: 'body'
-    })
-  )
 }
 
 module.exports = config
